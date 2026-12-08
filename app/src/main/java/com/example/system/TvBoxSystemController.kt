@@ -17,7 +17,6 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
-import android.view.SoundEffectConstants
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.example.model.InstalledAppInfo
@@ -42,12 +41,7 @@ class TvBoxSystemController(private val context: Context) {
   fun readSystemMetrics(): SystemMetrics {
     val maxVol = (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1)
     val curVol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-    val isMuted =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        audioManager?.isStreamMute(AudioManager.STREAM_MUSIC) == true || curVol == 0
-      } else {
-        curVol == 0
-      }
+    val isMuted = audioManager?.isStreamMute(AudioManager.STREAM_MUSIC) == true || curVol == 0
 
     val (freeGb, totalGb) = readStorageStats()
     val (availRamGb, totalRamGb) = readRamStats()
@@ -79,7 +73,7 @@ class TvBoxSystemController(private val context: Context) {
       AudioManager.FLAG_SHOW_UI,
     )
     if (playClickSound) {
-      am.playSoundEffect(SoundEffectConstants.CLICK)
+      am.playSoundEffect(AudioManager.FX_KEY_CLICK)
     }
   }
 
@@ -95,19 +89,12 @@ class TvBoxSystemController(private val context: Context) {
 
   fun toggleMute(currentlyMuted: Boolean): Boolean {
     val am = audioManager ?: return currentlyMuted
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      am.adjustStreamVolume(
-        AudioManager.STREAM_MUSIC,
-        if (currentlyMuted) AudioManager.ADJUST_UNMUTE else AudioManager.ADJUST_MUTE,
-        AudioManager.FLAG_SHOW_UI,
-      )
-      !currentlyMuted
-    } else {
-      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-      val target = if (currentlyMuted) (max / 3).coerceAtLeast(1) else 0
-      am.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI)
-      !currentlyMuted
-    }
+    am.adjustStreamVolume(
+      AudioManager.STREAM_MUSIC,
+      if (currentlyMuted) AudioManager.ADJUST_UNMUTE else AudioManager.ADJUST_MUTE,
+      AudioManager.FLAG_SHOW_UI,
+    )
+    return !currentlyMuted
   }
 
   fun dispatchMediaKey(keyCode: Int, playClickSound: Boolean) {
@@ -116,13 +103,17 @@ class TvBoxSystemController(private val context: Context) {
     am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
     am.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
     if (playClickSound) {
-      am.playSoundEffect(SoundEffectConstants.CLICK)
+      am.playSoundEffect(AudioManager.FX_KEY_CLICK)
     }
   }
 
   fun playNavigationSound(isDirectional: Boolean = false) {
     val effect =
-      if (isDirectional) SoundEffectConstants.NAVIGATION_RIGHT else SoundEffectConstants.CLICK
+      if (isDirectional) {
+        AudioManager.FX_FOCUS_NAVIGATION_RIGHT
+      } else {
+        AudioManager.FX_KEY_CLICK
+      }
     audioManager?.playSoundEffect(effect)
   }
 
