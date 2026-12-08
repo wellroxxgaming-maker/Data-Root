@@ -1,43 +1,68 @@
 package com.example
 
 import com.example.i18n.copyFor
-import com.example.i18n.networkLabel
 import com.example.model.AppLanguage
-import com.example.model.FocusRingStyle
-import com.example.model.NetworkKind
-import com.example.model.TargetDensity
-import com.example.ui.components.focusRingColor
-import com.example.ui.components.targetMinHeight
-import com.example.ui.theme.AmberGold
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.TextPrimary
+import com.example.model.DeviceFormFactor
+import com.example.model.UiLayoutPreference
+import com.example.navigation.AppRoutes
+import com.example.network.LanClipboardBridge
+import com.example.system.resolveEffectiveFormFactor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import androidx.compose.ui.unit.dp
 
 class ExampleUnitTest {
-  @Test
-  fun bilingualCopyProvidesDistinctMalayalamAndEnglishStrings() {
-    val ml = copyFor(AppLanguage.MALAYALAM)
-    val en = copyFor(AppLanguage.ENGLISH)
 
-    assertEquals("BoxControl", ml.appTitle)
-    assertEquals("BoxControl", en.appTitle)
-    assertTrue(ml.benefitTouchTitle.isNotBlank())
-    assertTrue(ml.benefitRemoteTitle.isNotBlank())
-    assertTrue(ml.heroSubtitle != en.heroSubtitle)
-    assertEquals(ml.networkWifi, ml.networkLabel(NetworkKind.WIFI))
-    assertEquals(en.networkOffline, en.networkLabel(NetworkKind.OFFLINE))
+  @Test
+  fun autoUiLayoutSwitchesBetweenTvAndMobileAutomatically() {
+    // TV hardware always resolves to TV UI in AUTO mode
+    assertEquals(
+      DeviceFormFactor.TV,
+      resolveEffectiveFormFactor(DeviceFormFactor.TV, UiLayoutPreference.AUTO, 412f),
+    )
+    // Wide screen / TV box resolves to TV UI in AUTO mode
+    assertEquals(
+      DeviceFormFactor.TV,
+      resolveEffectiveFormFactor(DeviceFormFactor.MOBILE, UiLayoutPreference.AUTO, 960f),
+    )
+    // Compact phone resolves to MOBILE UI in AUTO mode
+    assertEquals(
+      DeviceFormFactor.MOBILE,
+      resolveEffectiveFormFactor(DeviceFormFactor.MOBILE, UiLayoutPreference.AUTO, 412f),
+    )
+    // Explicit override works
+    assertEquals(
+      DeviceFormFactor.MOBILE,
+      resolveEffectiveFormFactor(DeviceFormFactor.TV, UiLayoutPreference.MOBILE, 1080f),
+    )
   }
 
   @Test
-  fun focusRingAndTargetDensityMappingsMatchAccessibilityMinimums() {
-    assertEquals(ElectricCyan, focusRingColor(FocusRingStyle.CYAN))
-    assertEquals(AmberGold, focusRingColor(FocusRingStyle.AMBER))
-    assertEquals(TextPrimary, focusRingColor(FocusRingStyle.WHITE))
+  fun discoveryResponseParserHandlesValidAndInvalidPayloads() {
+    val bridge = LanClipboardBridge()
+    val parsed = bridge.parseDiscoveryResponse("BOXCONTROL_HERE_V1|LivingRoom TV|TV|8765", "192.168.1.20")
+    assertNotNull(parsed)
+    assertEquals("LivingRoom TV", parsed?.name)
+    assertEquals("192.168.1.20", parsed?.host)
+    assertEquals(8765, parsed?.port)
+    assertEquals(DeviceFormFactor.TV, parsed?.formFactor)
 
-    assertTrue(targetMinHeight(TargetDensity.STANDARD) >= 48.dp)
-    assertTrue(targetMinHeight(TargetDensity.LARGE_TV_BOX) > targetMinHeight(TargetDensity.STANDARD))
+    assertNull(bridge.parseDiscoveryResponse("UNKNOWN_PAYLOAD", "192.168.1.21"))
+  }
+
+  @Test
+  fun routesAndBilingualCopyAreDefined() {
+    val ml = copyFor(AppLanguage.MALAYALAM)
+    val en = copyFor(AppLanguage.ENGLISH)
+
+    assertEquals("connect", AppRoutes.CONNECT)
+    assertEquals("transfer", AppRoutes.TRANSFER)
+    assertEquals("history", AppRoutes.HISTORY)
+    assertEquals("settings", AppRoutes.SETTINGS)
+    assertTrue(ml.routeConnect.isNotBlank())
+    assertTrue(en.routeTransfer.isNotBlank())
+    assertTrue(ml.appSubtitle != en.appSubtitle)
   }
 }

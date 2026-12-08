@@ -5,9 +5,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +25,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SettingsRemote
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -55,13 +55,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,113 +67,85 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.i18n.AppCopy
 import com.example.model.AppLanguage
-import com.example.model.FocusRingStyle
-import com.example.model.InputMode
-import com.example.model.NavTab
-import com.example.model.TargetDensity
+import com.example.model.DeviceFormFactor
+import com.example.navigation.AppRoutes
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.SlateSurface
-import com.example.ui.theme.TextPrimary
 
-fun focusRingColor(style: FocusRingStyle): Color =
-  when (style) {
-    FocusRingStyle.CYAN -> ElectricCyan
-    FocusRingStyle.AMBER -> AmberGold
-    FocusRingStyle.WHITE -> TextPrimary
-  }
-
-fun targetMinHeight(density: TargetDensity): Dp =
-  when (density) {
-    TargetDensity.STANDARD -> 48.dp
-    TargetDensity.LARGE_TV_BOX -> 58.dp
-  }
-
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DualFocusSurface(
+fun AdaptiveActionCard(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  onLongClick: (() -> Unit)? = null,
-  focusRingStyle: FocusRingStyle = FocusRingStyle.CYAN,
-  hapticEnabled: Boolean = true,
-  onRemoteFocus: () -> Unit = {},
-  shape: Shape = RoundedCornerShape(18.dp),
+  isTvUi: Boolean = false,
+  enabled: Boolean = true,
+  selected: Boolean = false,
+  accentColor: Color = ElectricCyan,
   containerColor: Color = CarbonElevated,
   focusedContainerColor: Color = Color(0xFF23304A),
-  selected: Boolean = false,
-  selectedBorderColor: Color = focusRingColor(focusRingStyle),
-  minHeight: Dp = 52.dp,
+  shape: Shape = RoundedCornerShape(16.dp),
+  minHeight: Dp = if (isTvUi) 58.dp else 48.dp,
   content: @Composable () -> Unit,
 ) {
   var isFocused by remember { mutableStateOf(false) }
-  val haptic = LocalHapticFeedback.current
-  val ringColor = focusRingColor(focusRingStyle)
   val interactionSource = remember { MutableInteractionSource() }
 
   val scale by animateFloatAsState(
     targetValue = if (isFocused) 1.03f else 1f,
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-    label = "dual_focus_scale",
+    label = "adaptive_focus_scale",
   )
 
   val borderColor by animateColorAsState(
     targetValue =
       when {
-        isFocused -> ringColor
-        selected -> selectedBorderColor.copy(alpha = 0.85f)
+        isFocused -> accentColor
+        selected -> accentColor.copy(alpha = 0.85f)
         else -> BorderSubtle
       },
-    label = "dual_focus_border",
+    label = "adaptive_focus_border",
   )
 
   val bgColor by animateColorAsState(
-    targetValue = if (isFocused) focusedContainerColor else containerColor,
-    label = "dual_focus_bg",
+    targetValue =
+      when {
+        !enabled -> containerColor.copy(alpha = 0.45f)
+        isFocused -> focusedContainerColor
+        else -> containerColor
+      },
+    label = "adaptive_focus_bg",
   )
-
-  val triggerAction = {
-    if (hapticEnabled) {
-      haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
-    onClick()
-  }
 
   Surface(
     modifier =
       modifier
         .scale(scale)
         .heightIn(min = minHeight)
-        .onFocusChanged { focusState ->
-          val nowFocused = focusState.isFocused
-          if (nowFocused && !isFocused) {
-            onRemoteFocus()
-          }
-          isFocused = nowFocused
-        }
+        .onFocusChanged { isFocused = it.isFocused }
         .onKeyEvent { keyEvent ->
-          if (keyEvent.type == KeyEventType.KeyUp) {
+          if (enabled && keyEvent.type == KeyEventType.KeyUp) {
             val code = keyEvent.key.nativeKeyCode
             if (
               code == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
                 code == android.view.KeyEvent.KEYCODE_ENTER ||
                 code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
             ) {
-              triggerAction()
+              onClick()
               return@onKeyEvent true
             }
           }
           false
         }
-        .focusable(interactionSource = interactionSource)
+        .focusable(enabled = enabled, interactionSource = interactionSource)
         .clip(shape)
-        .combinedClickable(
+        .clickable(
+          enabled = enabled,
           interactionSource = interactionSource,
-          indication = androidx.compose.material3.ripple(color = ringColor),
-          onClick = triggerAction,
-          onLongClick = onLongClick,
+          indication = androidx.compose.material3.ripple(color = accentColor),
+          onClick = onClick,
         ),
     shape = shape,
     color = bgColor,
@@ -187,22 +157,23 @@ fun DualFocusSurface(
 }
 
 @Composable
-fun InputModeTopBar(
+fun BridgeTopBar(
   copy: AppCopy,
-  inputMode: InputMode,
+  effectiveFormFactor: DeviceFormFactor,
+  connectedPeerName: String?,
   language: AppLanguage,
-  lastActionLabel: String,
-  focusRingStyle: FocusRingStyle,
   onToggleLanguage: () -> Unit,
-  onRemoteFocus: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isTvUi = effectiveFormFactor == DeviceFormFactor.TV
+  val modeColor = if (isTvUi) AmberGold else ElectricCyan
+
   Row(
     modifier =
       modifier
         .fillMaxWidth()
         .statusBarsPadding()
-        .padding(horizontal = 16.dp, vertical = 10.dp),
+        .padding(horizontal = if (isTvUi) 24.dp else 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
@@ -212,37 +183,36 @@ fun InputModeTopBar(
     ) {
       Box(
         modifier =
-          Modifier.size(38.dp)
-            .clip(RoundedCornerShape(11.dp))
+          Modifier.size(if (isTvUi) 44.dp else 38.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
-          imageVector =
-            if (inputMode == InputMode.TOUCH) {
-              Icons.Rounded.TouchApp
-            } else {
-              Icons.Rounded.SettingsRemote
-            },
+          imageVector = if (isTvUi) Icons.Rounded.Tv else Icons.Rounded.PhoneAndroid,
           contentDescription = copy.appTitle,
-          tint =
-            if (inputMode == InputMode.TOUCH) ElectricCyan else AmberGold,
-          modifier = Modifier.size(22.dp),
+          tint = modeColor,
+          modifier = Modifier.size(if (isTvUi) 26.dp else 22.dp),
         )
       }
-      Spacer(modifier = Modifier.width(10.dp))
+      Spacer(modifier = Modifier.width(12.dp))
       Column {
         Text(
           text = copy.appTitle,
-          style = MaterialTheme.typography.titleLarge,
+          style = if (isTvUi) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
           color = MaterialTheme.colorScheme.onBackground,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         Text(
-          text = lastActionLabel.ifBlank { copy.tagline },
+          text =
+            if (connectedPeerName != null) {
+              "${copy.connectedToPrefix} $connectedPeerName"
+            } else {
+              copy.appSubtitle
+            },
           style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          color = if (connectedPeerName != null) EmeraldMint else MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -255,12 +225,11 @@ fun InputModeTopBar(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      val modeColor = if (inputMode == InputMode.TOUCH) ElectricCyan else AmberGold
       Surface(
         shape = RoundedCornerShape(999.dp),
         color = modeColor.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, modeColor.copy(alpha = 0.6f)),
-        modifier = Modifier.testTag("input_mode_badge"),
+        border = BorderStroke(1.dp, modeColor.copy(alpha = 0.65f)),
+        modifier = Modifier.testTag("ui_mode_badge"),
       ) {
         Row(
           modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -269,8 +238,7 @@ fun InputModeTopBar(
         ) {
           Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(modeColor))
           Text(
-            text =
-              if (inputMode == InputMode.TOUCH) copy.touchModeBadge else copy.remoteModeBadge,
+            text = if (isTvUi) copy.tvUiBadge else copy.mobileUiBadge,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = modeColor,
             maxLines = 1,
@@ -278,10 +246,9 @@ fun InputModeTopBar(
         }
       }
 
-      DualFocusSurface(
+      AdaptiveActionCard(
         onClick = onToggleLanguage,
-        focusRingStyle = focusRingStyle,
-        onRemoteFocus = onRemoteFocus,
+        isTvUi = isTvUi,
         shape = RoundedCornerShape(999.dp),
         minHeight = 48.dp,
         modifier = Modifier.testTag("language_toggle_button"),
@@ -293,8 +260,8 @@ fun InputModeTopBar(
         ) {
           Icon(
             imageVector = Icons.Rounded.Translate,
-            contentDescription = copy.languageSection,
-            tint = MaterialTheme.colorScheme.primary,
+            contentDescription = copy.languageSectionTitle,
+            tint = ElectricCyan,
             modifier = Modifier.size(16.dp),
           )
           Text(
@@ -308,52 +275,41 @@ fun InputModeTopBar(
   }
 }
 
-private data class NavItemSpec(
-  val tab: NavTab,
+private data class RouteNavItem(
+  val route: String,
   val label: String,
   val icon: ImageVector,
   val testTag: String,
 )
 
+private fun routeItems(copy: AppCopy): List<RouteNavItem> =
+  listOf(
+    RouteNavItem(AppRoutes.CONNECT, copy.routeConnect, Icons.Rounded.Link, "route_connect"),
+    RouteNavItem(AppRoutes.TRANSFER, copy.routeTransfer, Icons.Rounded.ContentCopy, "route_transfer"),
+    RouteNavItem(AppRoutes.HISTORY, copy.routeHistory, Icons.Rounded.History, "route_history"),
+    RouteNavItem(AppRoutes.SETTINGS, copy.routeSettings, Icons.Rounded.Settings, "route_settings"),
+  )
+
 @Composable
-fun DualControlBottomBar(
+fun BridgeBottomNavBar(
   copy: AppCopy,
-  currentTab: NavTab,
-  onSelectTab: (NavTab) -> Unit,
+  currentRoute: String?,
+  onNavigate: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val items =
-    listOf(
-      NavItemSpec(NavTab.HOME, copy.navHome, Icons.Rounded.Home, "nav_home"),
-      NavItemSpec(NavTab.APPS, copy.navApps, Icons.Rounded.Apps, "nav_apps"),
-      NavItemSpec(NavTab.REMOTE, copy.navRemote, Icons.Rounded.SettingsRemote, "nav_remote"),
-      NavItemSpec(NavTab.SETTINGS, copy.navSettings, Icons.Rounded.Settings, "nav_settings"),
-    )
-
   NavigationBar(
     containerColor = SlateSurface,
     tonalElevation = 6.dp,
     modifier = modifier.navigationBarsPadding(),
   ) {
-    items.forEach { item ->
-      val selected = currentTab == item.tab
+    routeItems(copy).forEach { item ->
+      val selected = currentRoute == item.route
       NavigationBarItem(
         selected = selected,
-        onClick = { onSelectTab(item.tab) },
+        onClick = { onNavigate(item.route) },
         modifier = Modifier.testTag(item.testTag),
-        icon = {
-          Icon(
-            imageVector = item.icon,
-            contentDescription = item.label,
-          )
-        },
-        label = {
-          Text(
-            text = item.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        },
+        icon = { Icon(imageVector = item.icon, contentDescription = item.label) },
+        label = { Text(text = item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors =
           NavigationBarItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
@@ -368,44 +324,25 @@ fun DualControlBottomBar(
 }
 
 @Composable
-fun DualControlNavRail(
+fun BridgeTvNavRail(
   copy: AppCopy,
-  currentTab: NavTab,
-  onSelectTab: (NavTab) -> Unit,
+  currentRoute: String?,
+  onNavigate: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val items =
-    listOf(
-      NavItemSpec(NavTab.HOME, copy.navHome, Icons.Rounded.Home, "rail_home"),
-      NavItemSpec(NavTab.APPS, copy.navApps, Icons.Rounded.Apps, "rail_apps"),
-      NavItemSpec(NavTab.REMOTE, copy.navRemote, Icons.Rounded.SettingsRemote, "rail_remote"),
-      NavItemSpec(NavTab.SETTINGS, copy.navSettings, Icons.Rounded.Settings, "rail_settings"),
-    )
-
   NavigationRail(
     containerColor = SlateSurface,
     modifier = modifier.padding(vertical = 8.dp),
   ) {
     Spacer(modifier = Modifier.height(12.dp))
-    items.forEach { item ->
-      val selected = currentTab == item.tab
+    routeItems(copy).forEach { item ->
+      val selected = currentRoute == item.route
       NavigationRailItem(
         selected = selected,
-        onClick = { onSelectTab(item.tab) },
-        modifier = Modifier.padding(vertical = 6.dp).testTag(item.testTag),
-        icon = {
-          Icon(
-            imageVector = item.icon,
-            contentDescription = item.label,
-          )
-        },
-        label = {
-          Text(
-            text = item.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        },
+        onClick = { onNavigate(item.route) },
+        modifier = Modifier.padding(vertical = 8.dp).testTag("rail_${item.testTag}"),
+        icon = { Icon(imageVector = item.icon, contentDescription = item.label) },
+        label = { Text(text = item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         colors =
           NavigationRailItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.onPrimary,

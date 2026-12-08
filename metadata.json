@@ -1,6 +1,6 @@
 {
   "name": "BoxControl",
-  "description": "Smart TV Box dual-control hub supporting seamless touch control and TV remote D-pad navigation.",
+  "description": "Seamless TV & Mobile clipboard copy-and-send bridge with automatic TV/Mobile UI switching and local Wi-Fi connection.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
