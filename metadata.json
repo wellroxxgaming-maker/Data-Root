@@ -1,0 +1,6 @@
+{
+  "name": "BoxControl",
+  "description": "Smart TV Box dual-control hub supporting seamless touch control and TV remote D-pad navigation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
